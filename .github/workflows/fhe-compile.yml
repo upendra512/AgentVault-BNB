@@ -25,11 +25,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          npm view @fhevm/solidity dist-tags --json
+          npm view @fhevm/solidity versions --json
           version="$(npm view @fhevm/solidity version)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "Published FHE Solidity package: $version" | tee -a "$GITHUB_STEP_SUMMARY"
           npm install --ignore-scripts --no-audit --no-fund --no-save "@fhevm/solidity@$version" solc@0.8.28
           test -f node_modules/@fhevm/solidity/config/ZamaConfig.sol
+          cat node_modules/@fhevm/solidity/config/ZamaConfig.sol
           grep -q 'ZamaBscConfig' node_modules/@fhevm/solidity/config/ZamaConfig.sol
       - name: Compile contract against actual sponsor package (no network deployment)
         run: |
