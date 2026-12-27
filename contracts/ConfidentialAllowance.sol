@@ -16,6 +16,7 @@ contract ConfidentialAllowance is ZamaBscConfig {
     euint64 private approvalThreshold;
     mapping(address => bool) public recipientAllowed;
     mapping(bytes32 => bool) public consumed;
+    mapping(uint256 => mapping(bytes32 => bool)) public usedNonce;
     mapping(bytes32 => bool) public humanApproved;
     mapping(bytes32 => ebool) private decisions;
 
@@ -80,7 +81,7 @@ contract ConfidentialAllowance is ZamaBscConfig {
     ) external {
         if (msg.sender != agent) revert Unauthorized();
         bytes32 id = requestId(requestEpoch, recipient, nonce, encryptedAmount);
-        if (!configured || paused || requestEpoch != epoch || !recipientAllowed[recipient] || consumed[id])
+        if (!configured || paused || requestEpoch != epoch || !recipientAllowed[recipient] || consumed[id] || usedNonce[requestEpoch][nonce])
             revert InvalidRequest();
 
         euint64 amount = FHE.fromExternal(encryptedAmount, proof);
@@ -92,6 +93,7 @@ contract ConfidentialAllowance is ZamaBscConfig {
         remaining = FHE.sub(remaining, FHE.select(allowed, amount, FHE.asEuint64(0)));
         decisions[id] = allowed;
         consumed[id] = true;
+        usedNonce[requestEpoch][nonce] = true;
         FHE.allowThis(remaining);
         FHE.allow(remaining, owner);
         FHE.allowThis(allowed);
