@@ -10,5 +10,8 @@ Run: python -m unittest discover -s . -v from this folder.
 ## Current local validation (28 December)
 - `policy.py`: original multi-agent reference model.
 - `epoch_model.py`: separate single-agent epoch model for draft contract semantics; tests cover nonce reuse, exact approval binding, max uint64 and rollover.
-- `contracts/ConfidentialAllowance.sol`: uncompiled encrypted allowance draft, not deployed and not a payment execution contract.
-- `python -m unittest discover -v`: 19 local Python tests pass; these are not FHE execution tests.
+- `contracts/ConfidentialAllowance.sol`: compiled encrypted allowance, not deployed and not a payment execution contract.
+- `python -m unittest discover -v`: 23 local Python tests pass; these are not FHE execution tests.
+
+## Real integration evidence
+[Zama compilation and testnet protocol reads](COMPILE_EVIDENCE.md): compiled against official FHEVM 0.14.9, public chain ID 97 and three sponsor registry addresses verified. Actual deployment and encrypted execution still pending.
