@@ -1,0 +1,39 @@
+name: Zama Solidity compilation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/fhe-compile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -v
+      - name: Resolve published sponsor Solidity package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(npm view @fhevm/solidity version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "Published FHE Solidity package: $version" | tee -a "$GITHUB_STEP_SUMMARY"
+          npm install --ignore-scripts --no-audit --no-fund --no-save "@fhevm/solidity@$version" solc@0.8.28
+          test -f node_modules/@fhevm/solidity/config/ZamaConfig.sol
+          grep -q 'ZamaBscConfig' node_modules/@fhevm/solidity/config/ZamaConfig.sol
+      - name: Compile contract against actual sponsor package (no network deployment)
+        run: |
+          ./node_modules/.bin/solcjs --version
+          ./node_modules/.bin/solcjs --base-path . --include-path node_modules --optimize --bin --abi -o compiled contracts/ConfidentialAllowance.sol
+          test -s compiled/contracts_ConfidentialAllowance_sol_ConfidentialAllowance.bin
+          echo "Compiler generated nonempty contract bytecode" >> "$GITHUB_STEP_SUMMARY"
