@@ -6,3 +6,9 @@ Rules: https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon
 Official docs: https://docs.zama.org/
 Deliverables: code, live testnet demo, X post, three-minute pitch. Submit by 15 Jan UTC (16 Jan 05:29 IST), aim 14 Jan.
 Run: python -m unittest discover -s . -v from this folder.
+
+## Current local validation (28 December)
+- `policy.py`: original multi-agent reference model.
+- `epoch_model.py`: separate single-agent epoch model for draft contract semantics; tests cover nonce reuse, exact approval binding, max uint64 and rollover.
+- `contracts/ConfidentialAllowance.sol`: uncompiled encrypted allowance draft, not deployed and not a payment execution contract.
+- `python -m unittest discover -v`: 19 local Python tests pass; these are not FHE execution tests.
