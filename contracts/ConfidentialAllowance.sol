@@ -25,6 +25,7 @@ contract ConfidentialAllowance is ZamaBscConfig {
     event Evaluated(bytes32 indexed requestId);
 
     constructor(address agentAddress) {
+        if (block.chainid != 97) revert InvalidRequest();
         if (agentAddress == address(0)) revert InvalidRequest();
         owner = msg.sender;
         agent = agentAddress;
