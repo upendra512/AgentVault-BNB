@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/fhe-proof.yml'
+      - 'scripts/fhe_roundtrip.mjs'
+      - 'scripts/fhe_roundtrip.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -22,6 +24,6 @@ jobs:
       - name: Generate a real testnet relayer proof without chain transaction
         run: |
           set -euo pipefail
-          timeout 180s node scripts/fhe_roundtrip.mjs --proof-only | tee proof.json
+          timeout 120s node scripts/fhe_roundtrip.mjs --proof-only | tee proof.json
           grep -q '"broadcast":false' proof.json
           cat proof.json >> "$GITHUB_STEP_SUMMARY"
