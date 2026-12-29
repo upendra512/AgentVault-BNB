@@ -72,7 +72,7 @@ async function proofOnly() {
     console.log(JSON.stringify({chainId:97,mode:"testnet-relayer-proof-only",deployed:false,
       encryptedHandleCount:result.encryptedValues.length,proofBytes:(result.inputProof.length-2)/2,
       elapsedMs:Math.round(performance.now()-start),broadcast:false}));
-  } finally {sdk.terminate();}
+  } finally {await sdk.terminate();provider.destroy();}
 }
 
 async function roundTrip(address,abiPath) {
@@ -107,7 +107,7 @@ async function roundTrip(address,abiPath) {
     }
     console.log(JSON.stringify({chainId:97,mode:"verified-roundtrip",address,transactions:txs,
       expectedPolicyCases:2,verified:true}));
-  } finally {ownerSDK.terminate();agentSDK.terminate();}
+  } finally {await ownerSDK.terminate();await agentSDK.terminate();provider.destroy();}
 }
 
 if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -115,5 +115,9 @@ if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const job=args.length===1&&args[0]==="--proof-only" ? proofOnly() :
     args.length===3&&args[0]==="--broadcast-roundtrip" ? roundTrip(args[1],args[2]) :
     Promise.reject(new Error("explicit proof-only or testnet roundtrip mode required"));
-  job.catch(e=>{console.error("FHE operation stopped:",e.name);process.exitCode=1;});
+  // The SDK/native WASM worker may retain an event-loop handle after terminating.
+  // The completed CLI promise is authoritative; flush output before an explicit
+  // process exit, and never treat a rejected operation as successful.
+  job.then(()=>process.stdout.write("",()=>process.exit(0)),
+    e=>process.stderr.write("FHE operation stopped: "+e.name+"\n",()=>process.exit(1)));
 }
