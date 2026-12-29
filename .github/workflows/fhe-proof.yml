@@ -1,0 +1,27 @@
+name: Zama BSC testnet proof-only integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fhe-proof.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/*.test.mjs
+      - name: Install public sponsor SDK without credentials
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save @zama-fhe/sdk@3.10.0 ethers@6.15.0
+      - name: Generate a real testnet relayer proof without chain transaction
+        run: |
+          set -euo pipefail
+          timeout 180s node scripts/fhe_roundtrip.mjs --proof-only | tee proof.json
+          grep -q '"broadcast":false' proof.json
+          cat proof.json >> "$GITHUB_STEP_SUMMARY"
