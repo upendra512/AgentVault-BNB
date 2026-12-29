@@ -15,3 +15,6 @@ Run: python -m unittest discover -s . -v from this folder.
 
 ## Real integration evidence
 [Zama compilation and testnet protocol reads](COMPILE_EVIDENCE.md): compiled against official FHEVM 0.14.9, public chain ID 97 and three sponsor registry addresses verified. Actual deployment and encrypted execution still pending.
+
+## 29 December verification
+25 Python tests passed locally, including 1,200 seeded stateful reservation attempts exercising conservation, nonce consumption, recipient-bound approval, rollover and pause. These tests cover only the cleartext executable specification; they are not encrypted contract execution evidence. BSC deployment and actual encrypted transactions remain required.
