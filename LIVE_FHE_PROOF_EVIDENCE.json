@@ -1,0 +1,12 @@
+{
+  "workflow_run": "https://github.com/upendra512/AgentVault-BNB/actions/runs/52616934454",
+  "sdk_version": "3.10.0",
+  "chainId": 97,
+  "mode": "testnet-relayer-proof-only",
+  "deployed": false,
+  "encryptedHandleCount": 2,
+  "proofBytes": 262,
+  "elapsedMs": 11326,
+  "broadcast": false,
+  "scope": "Encryption proof only, no deployed contract, no on-chain verification"
+}
