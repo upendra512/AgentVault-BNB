@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'contracts/**'
+      - 'scripts/**'
       - '.github/workflows/fhe-compile.yml'
   workflow_dispatch:
 permissions:
@@ -21,6 +22,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -v
+      - name: Test deployment chain and gas guards
+        run: node --test scripts/deploy_testnet.test.mjs
       - name: Resolve published sponsor Solidity package
         shell: bash
         run: |
