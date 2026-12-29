@@ -1,0 +1,119 @@
+// Real Zama SDK adapter for the confidential allowance. Testnet only.
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { deploymentGuard } from "./deploy_testnet.mjs";
+
+const RPC="https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+const UINT64_MAX=(1n<<64n)-1n;
+const isHandle=(v)=>typeof v==="string" && /^0x[0-9a-f]{64}$/i.test(v);
+const isProof=(v)=>typeof v==="string" && /^0x(?:[0-9a-f]{2})+$/i.test(v);
+const isAddr=(v)=>typeof v==="string" && /^0x[0-9a-f]{40}$/i.test(v) && !/^0x0{40}$/i.test(v);
+
+export async function encrypt64(sdk,contractAddress,userAddress,values) {
+  if (!isAddr(contractAddress)||!isAddr(userAddress)||!Array.isArray(values)||values.length<1||values.length>2||
+      values.some(v=>typeof v!=="bigint"||v<0n||v>UINT64_MAX)) throw new Error("invalid encryption input");
+  const result=await sdk.encrypt({values:values.map(value=>({value,type:"euint64"})),contractAddress,userAddress});
+  if (!Array.isArray(result?.encryptedValues)||result.encryptedValues.length!==values.length||
+      !result.encryptedValues.every(isHandle)||!isProof(result.inputProof)) throw new Error("unexpected SDK proof");
+  return result;
+}
+
+export async function openSDK(signer) {
+  if ((await signer.provider.getNetwork()).chainId!==97n) throw new Error("BSC testnet only");
+  const {createConfig}=await import("@zama-fhe/sdk/ethers");
+  const {ZamaSDK,memoryStorage}=await import("@zama-fhe/sdk");
+  const {node}=await import("@zama-fhe/sdk/node");
+  const {bscTestnet}=await import("@zama-fhe/sdk/chains");
+  if (bscTestnet?.id!==97) throw new Error("published SDK lacks BSC testnet preset");
+  const chain={...bscTestnet,network:RPC};
+  return new ZamaSDK(createConfig({chains:[chain],signer,storage:memoryStorage,relayers:{[chain.id]:node()}}));
+}
+
+export function newBudget(cap) {
+  if (typeof cap!=="bigint"||cap<=0n) throw new Error("explicit positive testnet gas cap required");
+  return {
+    remaining:()=>cap,
+    reserve(amount) {if (typeof amount!=="bigint"||amount<=0n||amount>cap) throw new Error("cumulative cap exceeded");cap-=amount;}
+  };
+}
+
+async function send(contract,method,args,signer,other,budget) {
+  const chainId=(await signer.provider.getNetwork()).chainId;
+  const fn=contract.connect(signer).getFunction(method);
+  const gasLimit=(await fn.estimateGas(...args))*120n/100n;
+  const {gasPrice}=await signer.provider.getFeeData();
+  const options=deploymentGuard({chainId,owner:signer.address,agent:other.address,gasLimit,gasPrice,
+    balance:await signer.provider.getBalance(signer.address),cap:budget.remaining(),broadcast:true});
+  budget.reserve(gasLimit*gasPrice); // retain on ambiguous failure
+  const tx=await fn(...args,options);
+  const receipt=await tx.wait(1,120000);
+  if(!receipt||receipt.status!==1) throw new Error("transaction not verified");
+  return receipt.hash;
+}
+
+async function decrypt(sdk,address,handle) {
+  if(!isHandle(handle)) throw new Error("invalid encrypted handle");
+  const result=await sdk.decryption.decryptValues([{encryptedValue:handle,contractAddress:address}]);
+  const value=result[handle];
+  if(typeof value!=="bigint"&&typeof value!=="boolean") throw new Error("unknown decrypted type");
+  return value;
+}
+
+async function proofOnly() {
+  const {Wallet,JsonRpcProvider,getCreateAddress}=await import("ethers");
+  const provider=new JsonRpcProvider(RPC);
+  // Ephemeral, unfunded test-only signer; never broadcasts, never logged.
+  const signer=Wallet.createRandom().connect(provider);
+  const predicted=getCreateAddress({from:signer.address,nonce:0});
+  const sdk=await openSDK(signer);
+  try {
+    const start=performance.now();
+    const result=await encrypt64(sdk,predicted,signer.address,[100n,40n]);
+    console.log(JSON.stringify({chainId:97,mode:"testnet-relayer-proof-only",deployed:false,
+      encryptedHandleCount:result.encryptedValues.length,proofBytes:(result.inputProof.length-2)/2,
+      elapsedMs:Math.round(performance.now()-start),broadcast:false}));
+  } finally {sdk.terminate();}
+}
+
+async function roundTrip(address,abiPath) {
+  const {Wallet,JsonRpcProvider,Contract,getAddress,randomBytes,hexlify}=await import("ethers");
+  const provider=new JsonRpcProvider(RPC);
+  if ((await provider.getNetwork()).chainId!==97n) throw new Error("wrong chain");
+  const ownerKey=process.env.TESTNET_DEPLOYER_PRIVATE_KEY,agentKey=process.env.TESTNET_AGENT_PRIVATE_KEY;
+  if(!ownerKey||!agentKey||!process.env.MAX_TESTNET_WEI) throw new Error("dedicated test-only signers and cap required");
+  const owner=new Wallet(ownerKey,provider),agent=new Wallet(agentKey,provider);
+  const budget=newBudget(BigInt(process.env.MAX_TESTNET_WEI));
+  address=getAddress(address);
+  if(await provider.getCode(address)==="0x") throw new Error("not deployed");
+  const abi=JSON.parse(await readFile(abiPath,"utf8"));
+  const c=new Contract(address,abi,owner);
+  if((await c.owner()).toLowerCase()!==owner.address.toLowerCase()||
+    (await c.agent()).toLowerCase()!==agent.address.toLowerCase()||await c.configured())
+    throw new Error("round trip requires fresh contract and correct dedicated roles");
+  const ownerSDK=await openSDK(owner),agentSDK=await openSDK(agent);
+  const txs=[];
+  try {
+    const initial=await encrypt64(ownerSDK,address,owner.address,[100n,40n]);
+    txs.push(await send(c,"configure",[1n,...initial.encryptedValues,initial.inputProof],owner,agent,budget));
+    txs.push(await send(c,"setRecipient",[agent.address,true],owner,agent,budget));
+    for(const [amount,expected,expectedRemaining] of [[25n,true,75n],[50n,false,75n]]) {
+      const enc=await encrypt64(agentSDK,address,agent.address,[amount]);
+      const nonce=hexlify(randomBytes(32));
+      const id=await c.requestId(1n,agent.address,nonce,enc.encryptedValues[0]);
+      txs.push(await send(c,"reserve",[1n,agent.address,nonce,enc.encryptedValues[0],enc.inputProof],agent,owner,budget));
+      const decision=await decrypt(ownerSDK,address,await c.getDecision(id));
+      const balance=await decrypt(ownerSDK,address,await c.getRemaining());
+      if((decision===true||decision===1n)!==expected||balance!==expectedRemaining) throw new Error("FHE policy mismatch");
+    }
+    console.log(JSON.stringify({chainId:97,mode:"verified-roundtrip",address,transactions:txs,
+      expectedPolicyCases:2,verified:true}));
+  } finally {ownerSDK.terminate();agentSDK.terminate();}
+}
+
+if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const args=process.argv.slice(2);
+  const job=args.length===1&&args[0]==="--proof-only" ? proofOnly() :
+    args.length===3&&args[0]==="--broadcast-roundtrip" ? roundTrip(args[1],args[2]) :
+    Promise.reject(new Error("explicit proof-only or testnet roundtrip mode required"));
+  job.catch(e=>{console.error("FHE operation stopped:",e.name);process.exitCode=1;});
+}
