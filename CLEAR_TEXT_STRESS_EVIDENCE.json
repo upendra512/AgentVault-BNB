@@ -1,0 +1,11 @@
+{
+  "provenance": "seeded cleartext specification stress; no on-chain validation",
+  "seed": 20261230,
+  "epochs": 50,
+  "requests_per_epoch": 80,
+  "evaluated": 4000,
+  "accepted": 450,
+  "denied": 3550,
+  "replay_rejections": 4000,
+  "invariant_failures": 0
+}
