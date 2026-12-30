@@ -11,13 +11,16 @@ ADDRESSES={
 }
 
 def rpc(method,params):
-    if method not in {"eth_chainId","eth_getCode"}:
+    if method not in {"eth_chainId","eth_getCode","eth_getBalance","eth_gasPrice"}:
         raise ValueError("read-only RPC method required")
     q=Request(RPC,data=json.dumps({"jsonrpc":"2.0","id":1,"method":method,"params":params}).encode(),
               headers={"Content-Type":"application/json"},method="POST")
     with urlopen(q,timeout=15) as response:
-        result=json.load(response)
-    if "error" in result or "result" not in result:
+        raw=response.read(262145)
+        if len(raw)>262144:
+            raise ValueError("oversized RPC response")
+        result=json.loads(raw)
+    if not isinstance(result,dict) or result.get("id")!=1 or "error" in result or "result" not in result:
         raise ValueError("RPC read unsuccessful")
     return result["result"]
 
@@ -36,3 +39,4 @@ def probe(read=rpc):
 
 if __name__=="__main__":
     print(json.dumps(probe()))
+
