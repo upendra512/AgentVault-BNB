@@ -39,7 +39,10 @@ async function main() {
   const receipt=await contract.deploymentTransaction().wait(1,120000);
   const address=await contract.getAddress();
   if (!receipt || receipt.status!==1 || await provider.getCode(address)==="0x") throw new Error("deployment not verified");
-  console.log(JSON.stringify({chainId:Number(chainId),address,transactionHash:receipt.hash,block:receipt.blockNumber}));
+    if((await contract.owner()).toLowerCase()!==owner.toLowerCase()||
+    (await contract.agent()).toLowerCase()!==agentAddress.toLowerCase()) throw new Error("deployed roles mismatch");
+  console.log(JSON.stringify({chainId:Number(chainId),address,owner,agent:agentAddress,transactionHash:receipt.hash,
+    block:receipt.blockNumber,reservedWei:(gasLimit*gasPrice).toString(),broadcast:true}));
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   main().catch(error=>{ console.error("Deployment stopped:",error.name); process.exitCode=1; });
