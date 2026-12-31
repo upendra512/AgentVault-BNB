@@ -1,0 +1,54 @@
+{
+  "provenance": "Actual BNB Smart Chain testnet receipts independently read via official BSC RPC; not a simulation",
+  "chainId": 97,
+  "network": "BSC Testnet",
+  "contract": "0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA",
+  "owner": "0x4cdd8F6B1c3be70AC904F5745706b09F80cdFC10",
+  "agent": "0x6E9aBafEc03CCE08B0aa9D64aB292DD995e456dB",
+  "initialOwnerBalanceWei": "100000000000000000",
+  "agentTopUpWei": "3000000000000000",
+  "totalGasCeilingWei": "30000000000000000",
+  "receipts": [
+    {
+      "stage": "testnet-agent-funding",
+      "hash": "0x8c153007245a4528a731e7083d8f2a0c37e86d44d9f2add3084ca7962d0c89cd",
+      "status": 1,
+      "block": 151688061,
+      "gasUsed": 21000,
+      "effectiveGasPriceWei": "100000000",
+      "feeWei": "2100000000000"
+    },
+    {
+      "stage": "contract-deployment",
+      "hash": "0xb95f0a9ea3ec1e59456d7f3bc499fd93edc6704e3916a3d52284099a11b5a290",
+      "status": 1,
+      "block": 151688096,
+      "gasUsed": 1310585,
+      "effectiveGasPriceWei": "100000000",
+      "feeWei": "131058500000000"
+    }
+  ],
+  "confirmedFeeWei": "133158500000000",
+  "runtimeBytecodeBytes": 5461,
+  "ownerAndAgentVerifiedByDeploymentScript": true,
+  "independentSnapshot": {
+    "rpc": "https://bsc-testnet.bnbchain.org",
+    "ownerBalanceWei": "96866841500000000",
+    "agentBalanceWei": "3000000000000000",
+    "ownerNonce": 2,
+    "agentNonce": 0
+  },
+  "compiler": {
+    "solc": "0.8.28+commit.7893614a",
+    "fhevmSolidity": "0.14.9",
+    "optimization": true,
+    "sourceSha256": "17c4b8caa8c34e880c942ae542405314292e5af3fe7353f04ae76c4352b9c296",
+    "abiSha256": "4d4f9e28c75028abc0d573569141762be60fd5328f96efa0ccebf2df298f7456",
+    "binSha256": "9cb0e729434190b21f06cf2076d52c584247a8f90682e22249bc469fe29b919e"
+  },
+  "deploymentVerified": true,
+  "encryptedPolicyRoundtripVerified": false,
+  "roundtripState": "Not verified; security review paused the SDK's cross-chain public key verification access. Do not automatically repeat the deployment or policy calls; reconcile current chain state first.",
+  "outOfPocketSpend": "0",
+  "localRegressionTests": {"agentVaultPython": 29, "agentVaultNode": 12, "campaignTotal": 168}
+}
