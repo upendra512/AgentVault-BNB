@@ -7,6 +7,7 @@ on:
       - '.github/workflows/fhe-proof.yml'
       - 'scripts/fhe_roundtrip.mjs'
       - 'scripts/fhe_roundtrip.test.mjs'
+      - 'scripts/proof_matrix.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -24,6 +25,6 @@ jobs:
       - name: Generate a real testnet relayer proof without chain transaction
         run: |
           set -euo pipefail
-          timeout 120s node scripts/fhe_roundtrip.mjs --proof-only | tee proof.json
-          grep -q '"broadcast":false' proof.json
+          timeout 180s node scripts/fhe_roundtrip.mjs --proof-matrix | tee proof.json
+          node -e 'const x=JSON.parse(require("fs").readFileSync("proof.json","utf8")); if(x.chainId!==97||x.broadcast!==false||x.deployed!==false||x.rows.length!==3||x.rows.some((r,i)=>r.handles!==[1,1,2][i]||r.proofBytes<=0)) process.exit(1)'
           cat proof.json >> "$GITHUB_STEP_SUMMARY"
