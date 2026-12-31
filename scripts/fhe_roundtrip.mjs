@@ -59,7 +59,21 @@ async function decrypt(sdk,address,handle) {
   return value;
 }
 
-async function proofOnly() {
+// Bounded live relayer probe: no chain transactions and no owner key reuse.
+export async function proofMatrix(sdk,contractAddress,userAddress) {
+  const cases=[[0n],[UINT64_MAX],[100n,40n]];
+  const rows=[];
+  for (const values of cases) {
+    const start=performance.now();
+    const result=await encrypt64(sdk,contractAddress,userAddress,values);
+    rows.push({case:values.length===2?"paired-allowance":values[0]===0n?"zero":"uint64-max",
+      handles:result.encryptedValues.length,proofBytes:(result.inputProof.length-2)/2,
+      elapsedMs:Math.round(performance.now()-start)});
+  }
+  return {chainId:97,mode:"testnet-relayer-proof-matrix",deployed:false,broadcast:false,rows};
+}
+
+async function proofOnly(matrix=false) {
   const {Wallet,JsonRpcProvider,getCreateAddress}=await import("ethers");
   const provider=new JsonRpcProvider(RPC);
   // Ephemeral, unfunded test-only signer; never broadcasts, never logged.
@@ -67,6 +81,7 @@ async function proofOnly() {
   const predicted=getCreateAddress({from:signer.address,nonce:0});
   const sdk=await openSDK(signer);
   try {
+    if(matrix) { console.log(JSON.stringify(await proofMatrix(sdk,predicted,signer.address)));return; }
     const start=performance.now();
     const result=await encrypt64(sdk,predicted,signer.address,[100n,40n]);
     console.log(JSON.stringify({chainId:97,mode:"testnet-relayer-proof-only",deployed:false,
@@ -113,6 +128,7 @@ async function roundTrip(address,abiPath) {
 if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
   const job=args.length===1&&args[0]==="--proof-only" ? proofOnly() :
+    args.length===1&&args[0]==="--proof-matrix" ? proofOnly(true) :
     args.length===3&&args[0]==="--broadcast-roundtrip" ? roundTrip(args[1],args[2]) :
     Promise.reject(new Error("explicit proof-only or testnet roundtrip mode required"));
   // The SDK/native WASM worker may retain an event-loop handle after terminating.
