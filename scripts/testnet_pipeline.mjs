@@ -6,7 +6,7 @@ import {pathToFileURL,fileURLToPath} from "node:url";
 import {resolve,relative,sep} from "node:path";
 
 const ROOT=fileURLToPath(new URL("../",import.meta.url));
-const RPC="https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+import {testnetProvider} from "./testnet_rpc.mjs";
 const HEX_ADDR=/^0x[0-9a-f]{40}$/i, HASH=/^0x[0-9a-f]{64}$/i;
 const digits=/^[1-9][0-9]*$/;
 
@@ -45,6 +45,9 @@ export function verifyRoundTrip(deployment,result,budget) {
 function run(file,args,env) {
   const child=spawnSync(process.execPath,[resolve(ROOT,"scripts",file),...args],
     {env,encoding:"utf8",timeout:300000,maxBuffer:1024*1024});
+  for(const line of (child.stderr??"").split(/\r?\n/)){
+    try { const entry=JSON.parse(line); if(["deployment-submitted","policy-submitted"].includes(entry.stage)&&HASH.test(entry.transactionHash??"")) console.error(JSON.stringify({stage:entry.stage,transactionHash:entry.transactionHash})); } catch {}
+  }
   if(child.error||child.status!==0) throw new Error("stage failed; inspect public chain before retrying");
   const json=child.stdout.trim().split(/\r?\n/).reverse().find(x=>x.startsWith("{")&&x.endsWith("}"));
   if(!json)throw new Error("stage returned no evidence");
@@ -62,8 +65,8 @@ async function main(){
   const journalPath=resolve(journal);
   const location=relative(ROOT,journalPath);
   if(location!==".."&&!location.startsWith(".."+sep))throw new Error("private journal must be outside repository");
-  const {Wallet,JsonRpcProvider}=await import("ethers");
-  const provider=new JsonRpcProvider(RPC);
+  const {Wallet}=await import("ethers");
+  const provider=await testnetProvider();
   try {
     const owner=new Wallet(ownerKey,provider),agent=new Wallet(agentKey,provider);
     if(owner.address===agent.address||(await provider.getNetwork()).chainId!==97n)throw new Error("bad testnet roles or chain");
@@ -82,6 +85,7 @@ async function main(){
           executionCap-=plan.gasReserve;
           await log({stage:"testnet-topup-intent",to:agent.address,valueWei:plan.value.toString(),reservedWei:plan.gasReserve.toString()});
           const tx=await owner.sendTransaction({to:agent.address,value:plan.value,gasLimit:plan.gasLimit,gasPrice:plan.gasPrice,chainId:97});
+          await log({stage:"testnet-topup-submitted",transactionHash:tx.hash});
           const receipt=await tx.wait(1,120000);
           if(receipt?.status!==1||await provider.getBalance(agent.address)<3000000000000000n)throw new Error("testnet agent topup not verified");
           await log({stage:"testnet-topup-confirmed",transactionHash:receipt.hash});
