@@ -90,6 +90,15 @@ async function proofOnly(matrix=false) {
   } finally {await sdk.terminate();provider.destroy();}
 }
 
+export async function requireRevert(call) {
+  try {await call();}
+  catch(error) {
+    if(error?.code==="CALL_EXCEPTION") return true;
+    throw error; // A timeout or other provider error is not proof of rejection.
+  }
+  throw new Error("expected policy rejection");
+}
+
 async function roundTrip(address,abiPath) {
   const {Wallet,JsonRpcProvider,Contract,getAddress,randomBytes,hexlify}=await import("ethers");
   const provider=new JsonRpcProvider(RPC);
@@ -106,7 +115,7 @@ async function roundTrip(address,abiPath) {
     (await c.agent()).toLowerCase()!==agent.address.toLowerCase()||await c.configured())
     throw new Error("round trip requires fresh contract and correct dedicated roles");
   const ownerSDK=await openSDK(owner),agentSDK=await openSDK(agent);
-  const txs=[];
+  const txs=[], rejections=[];
   try {
     const initial=await encrypt64(ownerSDK,address,owner.address,[100n,40n]);
     txs.push(await send(c,"configure",[1n,...initial.encryptedValues,initial.inputProof],owner,agent,budget));
@@ -115,13 +124,18 @@ async function roundTrip(address,abiPath) {
       const enc=await encrypt64(agentSDK,address,agent.address,[amount]);
       const nonce=hexlify(randomBytes(32));
       const id=await c.requestId(1n,agent.address,nonce,enc.encryptedValues[0]);
-      txs.push(await send(c,"reserve",[1n,agent.address,nonce,enc.encryptedValues[0],enc.inputProof],agent,owner,budget));
+      const args=[1n,agent.address,nonce,enc.encryptedValues[0],enc.inputProof];
+      txs.push(await send(c,"reserve",args,agent,owner,budget));
       const decision=await decrypt(ownerSDK,address,await c.getDecision(id));
       const balance=await decrypt(ownerSDK,address,await c.getRemaining());
       if((decision===true||decision===1n)!==expected||balance!==expectedRemaining) throw new Error("FHE policy mismatch");
+      await requireRevert(()=>c.connect(agent).reserve.staticCall(...args));
+      rejections.push("consumed-reservation replay");
+      await requireRevert(()=>c.connect(owner).reserve.staticCall(...args));
+      rejections.push("non-agent sender");
     }
     console.log(JSON.stringify({chainId:97,mode:"verified-roundtrip",address,transactions:txs,
-      expectedPolicyCases:2,verified:true}));
+      expectedPolicyCases:2,verified:true,staticRejections:rejections,remainingBudgetWei:budget.remaining().toString()}));
   } finally {await ownerSDK.terminate();await agentSDK.terminate();provider.destroy();}
 }
 
