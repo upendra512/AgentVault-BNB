@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { deploymentGuard } from "./deploy_testnet.mjs";
 
-const RPC="https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+import {rpcUrl,testnetProvider} from "./testnet_rpc.mjs";
 const UINT64_MAX=(1n<<64n)-1n;
 const isHandle=(v)=>typeof v==="string" && /^0x[0-9a-f]{64}$/i.test(v);
 const isProof=(v)=>typeof v==="string" && /^0x(?:[0-9a-f]{2})+$/i.test(v);
@@ -25,7 +25,7 @@ export async function openSDK(signer) {
   const {node}=await import("@zama-fhe/sdk/node");
   const {bscTestnet}=await import("@zama-fhe/sdk/chains");
   if (bscTestnet?.id!==97) throw new Error("published SDK lacks BSC testnet preset");
-  const chain={...bscTestnet,network:RPC};
+  const chain={...bscTestnet,network:rpcUrl()};
   return new ZamaSDK(createConfig({chains:[chain],signer,storage:memoryStorage,relayers:{[chain.id]:node()}}));
 }
 
@@ -46,6 +46,7 @@ async function send(contract,method,args,signer,other,budget) {
     balance:await signer.provider.getBalance(signer.address),cap:budget.remaining(),broadcast:true});
   budget.reserve(gasLimit*gasPrice); // retain on ambiguous failure
   const tx=await fn(...args,options);
+  console.error(JSON.stringify({stage:"policy-submitted",method,transactionHash:tx.hash}));
   const receipt=await tx.wait(1,120000);
   if(!receipt||receipt.status!==1) throw new Error("transaction not verified");
   return receipt.hash;
@@ -75,7 +76,7 @@ export async function proofMatrix(sdk,contractAddress,userAddress) {
 
 async function proofOnly(matrix=false) {
   const {Wallet,JsonRpcProvider,getCreateAddress}=await import("ethers");
-  const provider=new JsonRpcProvider(RPC);
+  const provider=await testnetProvider();
   // Ephemeral, unfunded test-only signer; never broadcasts, never logged.
   const signer=Wallet.createRandom().connect(provider);
   const predicted=getCreateAddress({from:signer.address,nonce:0});
@@ -101,7 +102,7 @@ export async function requireRevert(call) {
 
 async function roundTrip(address,abiPath) {
   const {Wallet,JsonRpcProvider,Contract,getAddress,randomBytes,hexlify}=await import("ethers");
-  const provider=new JsonRpcProvider(RPC);
+  const provider=await testnetProvider();
   if ((await provider.getNetwork()).chainId!==97n) throw new Error("wrong chain");
   const ownerKey=process.env.TESTNET_DEPLOYER_PRIVATE_KEY,agentKey=process.env.TESTNET_AGENT_PRIVATE_KEY;
   if(!ownerKey||!agentKey||!process.env.MAX_TESTNET_WEI) throw new Error("dedicated test-only signers and cap required");
