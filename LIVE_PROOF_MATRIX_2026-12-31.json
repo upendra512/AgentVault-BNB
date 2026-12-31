@@ -1,0 +1,29 @@
+{
+  "source": "Verified GitHub Actions real Zama relayer proof matrix",
+  "workflow_run": "https://github.com/upendra512/AgentVault-BNB/actions/runs/52947239900",
+  "chainId": 97,
+  "mode": "testnet-relayer-proof-matrix",
+  "deployed": false,
+  "broadcast": false,
+  "rows": [
+    {
+      "case": "zero",
+      "handles": 1,
+      "proofBytes": 230,
+      "elapsedMs": 13496
+    },
+    {
+      "case": "uint64-max",
+      "handles": 1,
+      "proofBytes": 230,
+      "elapsedMs": 8400
+    },
+    {
+      "case": "paired-allowance",
+      "handles": 2,
+      "proofBytes": 262,
+      "elapsedMs": 8374
+    }
+  ],
+  "limitation": "Proof generation only, no chain broadcast or deployed contract."
+}
