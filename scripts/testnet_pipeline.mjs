@@ -10,11 +10,19 @@ import {testnetProvider} from "./testnet_rpc.mjs";
 const HEX_ADDR=/^0x[0-9a-f]{40}$/i, HASH=/^0x[0-9a-f]{64}$/i;
 const digits=/^[1-9][0-9]*$/;
 
-export function remainingBudget(total, deployment) {
-  if(typeof total!=="bigint"||total<=0n||deployment?.chainId!==97||deployment?.broadcast!==true||
-     !HEX_ADDR.test(deployment.address??"")||!HASH.test(deployment.transactionHash??"")||
+const validHash = value => typeof value==="string" && HASH.test(value) && !/^0x0+$/i.test(value);
+const validAddress = value => typeof value==="string" && HEX_ADDR.test(value) && !/^0x0+$/i.test(value);
+
+function checkDeployment(deployment) {
+  if(deployment?.chainId!==97||deployment.broadcast!==true||
+     !validAddress(deployment.address)||!validHash(deployment.transactionHash)||
      typeof deployment.reservedWei!=="string"||!digits.test(deployment.reservedWei))
     throw new Error("unverified deployment evidence");
+}
+
+export function remainingBudget(total, deployment) {
+  checkDeployment(deployment);
+  if(typeof total!=="bigint"||total<=0n)throw new Error("invalid total cap");
   const reserved=BigInt(deployment.reservedWei);
   if(reserved>=total)throw new Error("insufficient remaining test-token cap");
   return total-reserved;
@@ -32,16 +40,18 @@ export function agentTopupPlan({chainId,ownerBalance,agentBalance,gasPrice,cap})
 }
 
 export function verifyRoundTrip(deployment,result,budget) {
-  if(result?.chainId!==97||result?.mode!=="verified-roundtrip"||result?.verified!==true||
+  checkDeployment(deployment);
+  if(typeof budget!=="bigint"||budget<=0n||!validAddress(result?.address)||result?.chainId!==97||result?.mode!=="verified-roundtrip"||result?.verified!==true||
      result.address?.toLowerCase()!==deployment.address.toLowerCase()||
      !Array.isArray(result.transactions)||result.transactions.length!==4||
-     !result.transactions.every(x=>HASH.test(x))||new Set(result.transactions).size!==4||
+     !Array.from(result.transactions).every(validHash)||
+     new Set([deployment.transactionHash,...result.transactions].map(hash=>hash.toLowerCase())).size!==5||
      result.expectedPolicyCases!==2||!Array.isArray(result.outcomes)||result.outcomes.length!==2||
-     !result.outcomes.every((r,i)=>r?.amount===["25","50"][i]&&r.allowed===(i===0)&&r.remaining==="75")||
+     !Array.from(result.outcomes).every((r,i)=>r?.amount===["25","50"][i]&&r.allowed===(i===0)&&r.remaining==="75")||
      !Array.isArray(result.staticRejections)||result.staticRejections.length!==4||
-     !result.staticRejections.every((r,i)=>r===["consumed-reservation replay","non-agent sender"][i%2])||
-     typeof result.remainingBudgetWei!=="string"||!/^\d+$/.test(result.remainingBudgetWei)||
-     BigInt(result.remainingBudgetWei)>budget)throw new Error("incomplete roundtrip evidence");
+     !Array.from(result.staticRejections).every((r,i)=>r===["consumed-reservation replay","non-agent sender"][i%2])||
+     typeof result.remainingBudgetWei!=="string"||!/^(0|[1-9][0-9]*)$/.test(result.remainingBudgetWei)||
+     BigInt(result.remainingBudgetWei)>=budget)throw new Error("incomplete roundtrip evidence");
   return true;
 }
 
