@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentVault · Spending policy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#edf4f7;background:#091120;font:16px/1.5 system-ui,sans-serif}main,header{max-width:1120px;margin:auto;padding:24px 36px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #233046}strong{font-size:21px;letter-spacing:-.7px}header strong:before{content:"";display:inline-block;width:14px;height:14px;margin-right:12px;background:#60ebcd;transform:rotate(45deg);box-shadow:5px -5px #256678}a{color:#81e8dd;text-underline-offset:4px}p{color:#b6c3d4;margin:8px 0 16px}h1,h2,h3{margin:0;line-height:1.18}h1{font-size:clamp(32px,4.8vw,54px);letter-spacing:-.055em;margin-top:12px}h2{font-size:23px;letter-spacing:-.8px}h3{font-size:17px}small,.tag{font:12px/1.5 ui-monospace,monospace;letter-spacing:.05em;color:#9cbbca}.tag{text-transform:uppercase;color:#7af0d4}
+.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:18px;margin:28px 0 18px}section{background:#101c2e;border:1px solid #2b3c55;padding:26px;border-radius:18px;min-width:0}.grid>section:first-child{background:linear-gradient(130deg,#11323a,#101d31 70%)}.balance{font-size:56px;font-weight:600;letter-spacing:-3px;font-variant-numeric:tabular-nums}progress{display:block;appearance:none;width:100%;height:10px;margin:8px 0 16px;border:0;border-radius:12px;overflow:hidden;background:#314058}progress::-webkit-progress-bar{background:#314058}progress::-webkit-progress-value{background:#73ecd0}progress::-moz-progress-bar{background:#73ecd0}
+input,button{font:inherit;color:inherit;border:1px solid #415571;background:#17273f;padding:10px 15px;border-radius:10px;cursor:pointer}input[type=number]{background:#0a1424;min-width:70px;flex:1;width:120px;cursor:text}input[type=checkbox]{accent-color:#6ff5d3}button:hover{border-color:#8adacb}button.primary{background:#79f0cf;color:#081a20;font-weight:650;border-color:transparent}button:disabled{opacity:.6}label{display:block;margin:12px 0 6px}#verdict{min-height:48px;color:#81efd4;margin:12px 0 0}ol{padding:0;margin:18px 0;list-style:none}li{padding:11px 0;border-top:1px solid #304056;color:#d8e6ee;font-variant-numeric:tabular-nums}#history{max-height:240px;overflow:auto}#empty{margin:28px 0}#checks{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:20px}#checks p{font-size:14px}#checks a{font-size:14px}.address{overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}footer{font-size:13px;color:#90a8bd;margin:16px 0}#status{font-size:14px;margin-bottom:0}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #efcf71;outline-offset:3px}
+@media(max-width:760px){.grid,#checks{grid-template-columns:1fr}main,header{padding:18px}section{padding:20px}.balance{font-size:44px}.address{font-size:12px}.tag{font-size:11px}header strong{font-size:19px}#checks{gap:18px}}
+</style></head><body>
+<header><strong>AgentVault</strong><a href="https://github.com/upendra512/AgentVault-BNB">Source code ↗</a></header>
+<main>
+<span class="tag">Agent spending policy</span>
+<h1>Give an agent a limit.</h1>
+<p>Try a 100-unit allowance. Requests above 40 need owner approval. A denied request leaves the balance intact.</p>
+<div class="grid"><section>
+<div class="row"><h2>Available allowance</h2><small>Local simulation</small></div>
+<div><span class="balance" id="balance">100</span> / 100 units</div>
+<progress aria-label="Remaining units" id="meter" max="100" value="100"></progress>
+<form id="policy"><label for="amount">Request amount</label>
+<div class="row"><input type="number" required id="amount" value="25" min="1" max="999999" step="1"><button class="primary">Check request</button></div>
+<label><input type="checkbox" id="approved"> Owner approved this request</label>
+<label><input type="checkbox" id="paused"> Pause the agent</label>
+<p id="verdict" role="status">Try 25 units, then 50.</p></form>
+</section>
+<section><div class="row"><h2>Request history</h2><button id="reset">Reset</button></div>
+<p id="empty">Your first decision will appear here.</p><ol id="history" aria-label="Latest requests first"></ol>
+<small>This example runs in your browser. No wallet, payment or chain transaction is involved.</small></section></div>
+<section><div class="row"><h2>BSC testnet evidence</h2><button id="verify">Check contract now</button></div>
+<p class="address"><a href="https://testnet.bscscan.com/address/0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA">0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA ↗</a></p>
+<p id="status" role="status">At block 151842979 the deployed contract was unconfigured. Decrypted results are pending.</p>
+<div id="checks">
+<div><h3>Deployment confirmed</h3><p>5,461 bytes of runtime code. Owner and agent roles checked on chain 97.</p><a href="https://testnet.bscscan.com/tx/0xb95f0a9ea3ec1e59456d7f3bc499fd93edc6704e3916a3d52284099a11b5a290">View receipt ↗</a></div>
+<div><h3>Input proofs generated</h3><p>Zama issued three proofs covering zero, the uint64 maximum and paired limits.</p><a href="RELAYER_CHECK_2027-01-01.json">Inspect proof summary ↗</a></div>
+<div><h3>Encrypted simulation</h3><p>Two reservations returned encrypted handles in a temporary BSC call. No changes persisted.</p><a href="BSC_SIMULATION_2027-01-01.json">Inspect simulation ↗</a></div>
+</div></section>
+<footer>Testnet research prototype · The contract reserves an allowance and does not move funds.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let left=100;
+function display(){el('balance').textContent=left;el('meter').value=left;el('empty').hidden=el('history').childElementCount>0}
+el('policy').onsubmit=event=>{
+ event.preventDefault();
+ const amount=el('amount').valueAsNumber;
+ if(!Number.isSafeInteger(amount)||amount<=0)return;
+ const reason=el('paused').checked?'Agent paused':amount>left?'Over budget':amount>40&&!el('approved').checked?'Owner approval required':'';
+ if(!reason)left-=amount;
+ el('verdict').textContent=reason?'Denied · '+reason:'Allowed · '+left+' units remaining';
+ const row=document.createElement('li');row.textContent=amount+' units · '+el('verdict').textContent;
+ el('history').prepend(row);el('approved').checked=false;display();
+};
+el('reset').onclick=()=>{left=100;el('history').replaceChildren();el('policy').reset();el('verdict').textContent='Try 25 units, then 50.';display()};
+const contract='0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA';
+async function read(method,params){
+ const res=await fetch('https://bsc-testnet.bnbchain.org',{method:'POST',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(15000)});
+ const data=await res.json();
+ if(!res.ok||data.error||typeof data.result!=='string'||!/^0x[0-9a-f]+$/i.test(data.result))throw Error();
+ return data.result
+}
+el('verify').onclick=async()=>{
+ el('verify').disabled=true;el('status').textContent='Reading BSC testnet…';
+ try{
+  if(BigInt(await read('eth_chainId',[]))!==97n)throw Error();
+  const block=await read('eth_blockNumber',[]);
+  const [code,configured]=await Promise.all([read('eth_getCode',[contract,block]),read('eth_call',[{to:contract,data:'0x8772a23a'},block])]);
+  if(code.length!==10924||!/^0x0{63}[01]$/.test(configured))throw Error();
+  el('status').textContent='BSC block '+BigInt(block)+' · 5,461 bytes · '+(BigInt(configured)?'Configured':'Unconfigured')+'. This read checks deployment state only.';
+ }catch{el('status').textContent='Live state could not be verified. Review the deployment receipt below.'}
+ finally{el('verify').disabled=false}
+};
+</script></body></html>
