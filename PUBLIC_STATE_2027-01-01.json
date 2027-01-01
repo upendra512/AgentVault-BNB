@@ -1,0 +1,35 @@
+{
+  "broadcast": false,
+  "host": {
+    "chainId": 97,
+    "block": 151842979,
+    "contract": "0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA",
+    "deployment": "0xb95f0a9ea3ec1e59456d7f3bc499fd93edc6704e3916a3d52284099a11b5a290",
+    "bytecodeBytes": 5461,
+    "configured": false,
+    "epoch": "0",
+    "paused": false,
+    "agentListed": false,
+    "accounts": [
+      {
+        "address": "0x4cdd8F6B1c3be70AC904F5745706b09F80cdFC10",
+        "nonce": 2,
+        "balanceTBNB": "0.0968668415"
+      },
+      {
+        "address": "0x6E9aBafEc03CCE08B0aa9D64aB292DD995e456dB",
+        "nonce": 0,
+        "balanceTBNB": "0.003"
+      }
+    ]
+  },
+  "keyRegistry": {
+    "chainId": 11155111,
+    "block": 12454294,
+    "address": "0x77389113d7000EcBCfc2bDed57202f5f46109934",
+    "version": "KMSGeneration v0.2.0",
+    "activeKeyId": "1809251394333065553493296640760748560207343510400633813116524750123642650627",
+    "activeCrsId": "2261564242916331941866620800950935700259179388000792266395655937654553313284"
+  },
+  "scope": "Read-only BSC state and Sepolia registry observations. No decryption or transaction."
+}
