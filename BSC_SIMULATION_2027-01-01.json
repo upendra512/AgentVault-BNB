@@ -1,0 +1,24 @@
+{
+  "mode": "eth_call",
+  "chainId": 97,
+  "block": 151843106,
+  "verificationChain": 11155111,
+  "broadcast": false,
+  "persistentState": false,
+  "decrypted": false,
+  "proofBytes": [
+    262,
+    262
+  ],
+  "checks": {
+    "configured": true,
+    "unlistedRecipientRejected": true,
+    "pausedRejected": true,
+    "reservationsConsumed": 2,
+    "decisionHandles": 2,
+    "remainingHandles": 2,
+    "replayRejections": 2,
+    "unauthorizedRejections": 2
+  },
+  "limitation": "Ephemeral contract instance. Handles and policy checks only. No decrypted outcome or mined reservation."
+}
