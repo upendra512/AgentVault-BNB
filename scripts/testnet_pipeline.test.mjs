@@ -12,8 +12,12 @@ test("deployment reservation reduces the single cap",()=>{
 test("roundtrip requires unique receipts, actual matching address and bounded remaining cap",()=>{
   const r={chainId:97,mode:"verified-roundtrip",verified:true,address:addr,
     transactions:["3","4","5","6"].map(x=>"0x"+x.repeat(64)),expectedPolicyCases:2,
-    staticRejections:["a","b","c","d"],remainingBudgetWei:"40"};
+    outcomes:[{amount:"25",allowed:true,remaining:"75"},{amount:"50",allowed:false,remaining:"75"}],
+    staticRejections:["consumed-reservation replay","non-agent sender","consumed-reservation replay","non-agent sender"],remainingBudgetWei:"40"};
   assert.equal(verifyRoundTrip(dep,r,75n),true);
+  assert.throws(()=>verifyRoundTrip(dep,{...r,outcomes:[]},75n));
+  assert.throws(()=>verifyRoundTrip(dep,{...r,outcomes:[r.outcomes[0],{...r.outcomes[1],remaining:"25"}]},75n));
+  assert.throws(()=>verifyRoundTrip(dep,{...r,staticRejections:["a","b","c","d"]},75n));
   assert.throws(()=>verifyRoundTrip(dep,{...r,remainingBudgetWei:"76"},75n));
   assert.throws(()=>verifyRoundTrip(dep,{...r,transactions:[hash,hash,hash,hash]},75n));
 });
