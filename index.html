@@ -62,6 +62,15 @@ async function read(method,params){
 el('verify').onclick=async()=>{
  el('verify').disabled=true;el('status').textContent='Reading BSC testnet…';
  try{
+  if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
+   const res=await fetch('/api/contract',{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(52000)});
+   if(res.ok && res.headers.get('content-type')?.includes('application/json')){
+    const data=await res.json();
+    if(data.chainId!==97||data.contract!==contract||data.codeBytes!==5461||!Number.isSafeInteger(data.block)||typeof data.configured!=='boolean')throw Error();
+    el('status').textContent='BSC block '+data.block+' · 5,461 bytes · '+(data.configured?'Configured':'Unconfigured')+'. This read checks deployment state only.';
+    return;
+   }
+  }
   if(BigInt(await read('eth_chainId',[]))!==97n)throw Error();
   const block=await read('eth_blockNumber',[]);
   const [code,configured]=await Promise.all([read('eth_getCode',[contract,block]),read('eth_call',[{to:contract,data:'0x8772a23a'},block])]);
