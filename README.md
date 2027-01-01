@@ -8,8 +8,10 @@ records a decision and updates the encrypted allowance. It holds no funds.
 
 ## Try it
 
-Open [index.html](index.html) locally or serve this folder with
-`python -m http.server 8000 --bind 127.0.0.1` and visit http://127.0.0.1:8000.
+Run `python serve_demo.py` and visit http://127.0.0.1:8000. The local server
+exposes only the demo, two evidence files and a fixed public contract read.
+Opening [index.html](index.html) directly also works for the local examples,
+but browser RPC access may fail in some networks.
 Try 25 units, then 50. Select owner approval and retry the 50-unit request.
 The browser example computes decisions locally with visible numbers. Its
 separate live check reads BSC contract state without a wallet.
