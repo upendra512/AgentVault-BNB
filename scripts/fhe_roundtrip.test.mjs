@@ -17,3 +17,18 @@ test("cumulative fee cap retains all reservations",()=>{
   const b=newBudget(10n);b.reserve(4n);b.reserve(6n);
   assert.equal(b.remaining(),0n);assert.throws(()=>b.reserve(1n));
 });
+
+import {requireRevert,verifyPolicyResult} from "./fhe_roundtrip.mjs";
+test("an unexpected decision cannot pass as an encrypted denial",()=>{
+  verifyPolicyResult(true,75n,true,75n);
+  verifyPolicyResult(0n,75n,false,75n);
+  for(const decision of [2n,null,undefined,"false",true])
+    assert.throws(()=>verifyPolicyResult(decision,75n,false,75n));
+  assert.throws(()=>verifyPolicyResult(false,25n,false,75n));
+});
+test("replay and unauthorized probes must return the exact expected error",async()=>{
+  const fail=data=>async()=>{throw {code:"CALL_EXCEPTION",data}};
+  await requireRevert(fail("0x12345678"),"0x12345678");
+  for(const bad of [undefined,"0x","0x12345679","0x1234567800"])
+    await assert.rejects(()=>requireRevert(fail(bad),"0x12345678"));
+});
