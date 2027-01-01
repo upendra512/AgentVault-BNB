@@ -45,17 +45,35 @@ deployment both have status 1. Confirmed combined transaction fees:
 - Funding: https://testnet.bscscan.com/tx/0x8c153007245a4528a731e7083d8f2a0c37e86d44d9f2add3084ca7962d0c89cd
 - Structured evidence: LIVE_TESTNET_DEPLOYMENT_2026-12-31.json
 
-The contract is compiled but not audited or production-ready. Actual encrypted
-policy execution is **not yet verified**. In the pinned Zama SDK v3.10.0,
-the BSC testnet preset links to the Ethereum Sepolia verifying chain as
-`keyVerification.chain`. The SDK's verifier uses a public client for key
-verification; it is not a signer or a request to transfer assets on Sepolia.
-The roundtrip was paused by a cross-chain access safety check. Do not disable
-key verification, use alternate services to evade the check, or claim that
-the policy tests succeeded. Before resuming, authorize this read-only
-verification, check the previously deployed contract's current configuration
-and both wallets' latest nonces/receipts, reconcile the remaining gas budget,
-and never relaunch an already completed deployment blindly.
+## Read-only verification and simulation — 1 January 2027
+
+Run the pinned install above, then:
+
+    node scripts/verify_public_state.mjs
+    ./node_modules/.bin/solcjs --base-path . --include-path node_modules --optimize --bin --abi -o compiled scripts/PolicySimulation.sol
+    node scripts/simulate_policy.mjs
+
+The public state check pins a block per network and compares the BSC deployment
+receipt, code length, roles and configuration with the deployment record.
+The SDK uses Sepolia as its public key verification chain. The registry check
+uses a provider with no attached signer. Zama's BSC testnet preset verifies the
+encryption materials when generating proofs. No Sepolia transactions are needed.
+
+The simulation uses two paired proofs and one BSC testnet creation call. It
+creates fresh temporary contracts for the owner, agent and allowance. The
+constructor checks configuration, recipient, pause, two consumed nonces,
+encrypted output handles, replay and unauthorized access. A successful result
+requires the predicted addresses and completion marker. The node discards all
+changes, so the returned handles cannot establish decrypted values. The reference
+amounts are public synthetic test fixtures. Do not use real financial details.
+
+The original deployment has immutable roles. Its signing keys were stored in
+a previous runtime home directory and are unavailable after that runtime reset.
+Do not fund the old address again. For a new deployment, retain both signers
+in private persistent storage outside the repository. Verify funds and nonces
+before broadcasting. Count previous receipt fees toward the aggregate ceiling.
+A new run must confirm allow 25, remaining 75, then deny 50, remaining 75,
+before reporting successful decryption. This is an unaudited prototype.
 
 Official BSC RPC list:
 https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/
