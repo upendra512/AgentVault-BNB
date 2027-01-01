@@ -36,7 +36,10 @@ export function verifyRoundTrip(deployment,result,budget) {
      result.address?.toLowerCase()!==deployment.address.toLowerCase()||
      !Array.isArray(result.transactions)||result.transactions.length!==4||
      !result.transactions.every(x=>HASH.test(x))||new Set(result.transactions).size!==4||
-     result.expectedPolicyCases!==2||result.staticRejections?.length!==4||
+     result.expectedPolicyCases!==2||!Array.isArray(result.outcomes)||result.outcomes.length!==2||
+     !result.outcomes.every((r,i)=>r?.amount===["25","50"][i]&&r.allowed===(i===0)&&r.remaining==="75")||
+     !Array.isArray(result.staticRejections)||result.staticRejections.length!==4||
+     !result.staticRejections.every((r,i)=>r===["consumed-reservation replay","non-agent sender"][i%2])||
      typeof result.remainingBudgetWei!=="string"||!/^\d+$/.test(result.remainingBudgetWei)||
      BigInt(result.remainingBudgetWei)>budget)throw new Error("incomplete roundtrip evidence");
   return true;
@@ -44,7 +47,7 @@ export function verifyRoundTrip(deployment,result,budget) {
 
 function run(file,args,env) {
   const child=spawnSync(process.execPath,[resolve(ROOT,"scripts",file),...args],
-    {env,encoding:"utf8",timeout:300000,maxBuffer:1024*1024});
+    {env,encoding:"utf8",timeout:900000,maxBuffer:1024*1024});
   for(const line of (child.stderr??"").split(/\r?\n/)){
     try { const entry=JSON.parse(line); if(["deployment-submitted","policy-submitted"].includes(entry.stage)&&HASH.test(entry.transactionHash??"")) console.error(JSON.stringify({stage:entry.stage,transactionHash:entry.transactionHash})); } catch {}
   }
