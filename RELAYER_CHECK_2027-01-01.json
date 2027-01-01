@@ -1,0 +1,14 @@
+{
+  "chainId": 97,
+  "sdk": "@zama-fhe/sdk@3.10.0",
+  "contract": "0x53618Ea562e53c65E5e3d0967d261e4f8424C1eA",
+  "verificationChainId": 11155111,
+  "broadcast": false,
+  "signer": "ephemeral, unfunded",
+  "rows": [
+    {"case":"zero","handles":1,"proofBytes":230,"elapsedMs":54851},
+    {"case":"uint64-max","handles":1,"proofBytes":230,"elapsedMs":35294},
+    {"case":"paired-allowance","handles":2,"proofBytes":262,"elapsedMs":24580}
+  ],
+  "scope": "Real Zama input proofs bound to the deployed contract. No permission to configure the contract is implied."
+}
