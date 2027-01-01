@@ -38,6 +38,16 @@ and decision. Recipient addresses, caller roles, epoch, timing, nonce use,
 owner approvals and transaction metadata remain visible. Test inputs in the
 demo and scripts are public examples. No audit has been performed.
 
+## Reproduce the evidence audit
+
+Run `python evidence_audit.py` from the repository root with just Python.
+It reconciles the two receipt fees against the recorded account balances
+in wei, checks the BSC and Sepolia network IDs, and cross-checks the three
+proof cases and two simulated reservations. A mismatch exits with an error.
+This is an offline consistency check of the archived files. It cannot establish
+their authenticity or verify a mined policy decision. The two transactions
+funded the agent and deployed the contract. The policy calls were simulated.
+
 ## Tests
 
 - Python reference and preflight checks: `python -m unittest discover -v`
