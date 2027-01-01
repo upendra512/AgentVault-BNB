@@ -91,13 +91,20 @@ async function proofOnly(matrix=false) {
   } finally {await sdk.terminate();provider.destroy();}
 }
 
-export async function requireRevert(call) {
+export async function requireRevert(call,expectedSelector) {
   try {await call();}
   catch(error) {
-    if(error?.code==="CALL_EXCEPTION") return true;
+    if(error?.code==="CALL_EXCEPTION" && (!expectedSelector ||
+       (typeof error.data==="string" && error.data.toLowerCase()===expectedSelector.toLowerCase()))) return true;
     throw error; // A timeout or other provider error is not proof of rejection.
   }
   throw new Error("expected policy rejection");
+}
+
+export function verifyPolicyResult(decision,balance,expected,remaining) {
+  if(![true,false,0n,1n].includes(decision)||typeof balance!=="bigint"||
+     ((decision===true||decision===1n)!==expected)||balance!==remaining)
+    throw new Error("FHE policy mismatch");
 }
 
 async function roundTrip(address,abiPath) {
@@ -107,7 +114,9 @@ async function roundTrip(address,abiPath) {
   const ownerKey=process.env.TESTNET_DEPLOYER_PRIVATE_KEY,agentKey=process.env.TESTNET_AGENT_PRIVATE_KEY;
   if(!ownerKey||!agentKey||!process.env.MAX_TESTNET_WEI) throw new Error("dedicated test-only signers and cap required");
   const owner=new Wallet(ownerKey,provider),agent=new Wallet(agentKey,provider);
-  const budget=newBudget(BigInt(process.env.MAX_TESTNET_WEI));
+  const cap=BigInt(process.env.MAX_TESTNET_WEI);
+  if(cap>30000000000000000n) throw new Error("testnet cap exceeds hard limit");
+  const budget=newBudget(cap);
   address=getAddress(address);
   if(await provider.getCode(address)==="0x") throw new Error("not deployed");
   const abi=JSON.parse(await readFile(abiPath,"utf8"));
@@ -116,7 +125,7 @@ async function roundTrip(address,abiPath) {
     (await c.agent()).toLowerCase()!==agent.address.toLowerCase()||await c.configured())
     throw new Error("round trip requires fresh contract and correct dedicated roles");
   const ownerSDK=await openSDK(owner),agentSDK=await openSDK(agent);
-  const txs=[], rejections=[];
+  const txs=[], rejections=[], outcomes=[];
   try {
     const initial=await encrypt64(ownerSDK,address,owner.address,[100n,40n]);
     txs.push(await send(c,"configure",[1n,...initial.encryptedValues,initial.inputProof],owner,agent,budget));
@@ -129,14 +138,16 @@ async function roundTrip(address,abiPath) {
       txs.push(await send(c,"reserve",args,agent,owner,budget));
       const decision=await decrypt(ownerSDK,address,await c.getDecision(id));
       const balance=await decrypt(ownerSDK,address,await c.getRemaining());
-      if((decision===true||decision===1n)!==expected||balance!==expectedRemaining) throw new Error("FHE policy mismatch");
-      await requireRevert(()=>c.connect(agent).reserve.staticCall(...args));
+      verifyPolicyResult(decision,balance,expected,expectedRemaining);
+      if(!await c.consumed(id)||!await c.usedNonce(1n,nonce))throw new Error("reservation not consumed");
+      outcomes.push({amount:String(amount),allowed:decision===true||decision===1n,remaining:String(balance)});
+      await requireRevert(()=>c.connect(agent).reserve.staticCall(...args),c.interface.getError("InvalidRequest").selector);
       rejections.push("consumed-reservation replay");
-      await requireRevert(()=>c.connect(owner).reserve.staticCall(...args));
+      await requireRevert(()=>c.connect(owner).reserve.staticCall(...args),c.interface.getError("Unauthorized").selector);
       rejections.push("non-agent sender");
     }
     console.log(JSON.stringify({chainId:97,mode:"verified-roundtrip",address,transactions:txs,
-      expectedPolicyCases:2,verified:true,staticRejections:rejections,remainingBudgetWei:budget.remaining().toString()}));
+      expectedPolicyCases:2,outcomes,verified:true,staticRejections:rejections,remainingBudgetWei:budget.remaining().toString()}));
   } finally {await ownerSDK.terminate();await agentSDK.terminate();provider.destroy();}
 }
 
