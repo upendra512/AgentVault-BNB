@@ -27,15 +27,17 @@ async function simulate() {
     const block = await provider.getBlockNumber();
     const result = await provider.call({from:caller.address,data:tx.data,gasLimit:15000000n,blockTag:block});
     const [o,a,p,tag] = AbiCoder.defaultAbiCoder().decode(["address","address","address","bytes32"],result);
-    if(o!==owner || a!==agent || p!==policy || tag!==id("AgentVault:simulation:v1"))
+    if(o!==owner || a!==agent || p!==policy || tag!==id("AgentVault:simulation:v2"))
       throw new Error("unexpected simulation result");
     return {
-      mode:"eth_call",chainId:97,block,verificationChain:bscTestnet.keyVerification.chain.id,
+      version:2,mode:"eth_call",chainId:97,block,verificationChain:bscTestnet.keyVerification.chain.id,
       broadcast:false,persistentState:false,decrypted:false,
       proofBytes:[initial,amounts].map(x=>(x.inputProof.length-2)/2),
       checks:{configured:true,unlistedRecipientRejected:true,pausedRejected:true,
-        reservationsConsumed:2,decisionHandles:2,remainingHandles:2,
-        replayRejections:2,unauthorizedRejections:2},
+        reservationsConsumed:3,decisionHandles:3,remainingHandles:3,
+        replayRejections:3,unauthorizedRejections:3,agentGetterRejections:2,
+        approvalBoundToAmountRecipientNonce:true,consumedApprovalRejected:true,
+        changedAmountSameNonceRejected:true,approvalIsolatedAcrossEpochs:true,staleEpochRejected:true},
       limitation:"Ephemeral contract instance. Handles and policy checks only. No decrypted outcome or mined reservation."
     };
   } finally {await sdk.terminate();provider.destroy();}
