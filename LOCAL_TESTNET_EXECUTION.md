@@ -77,3 +77,17 @@ before reporting successful decryption. This is an unaudited prototype.
 
 Official BSC RPC list:
 https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/
+
+## Approval and epoch checks on 2 January 2027
+
+The updated simulation completed at BSC testnet block 152041709. The
+[read-only result](BSC_SIMULATION_2027-01-02.json) covers three reservations.
+The third reuses the encrypted 50-unit input with a fresh nonce and explicit
+owner approval. The contract rejects another amount with that nonce,
+reapproval after consumption, and the previous epoch's request after rollover.
+The agent cannot read the owner-only decision or balance handles.
+
+Compile the simulation again before running it. Version 2 has a distinct
+completion marker to prevent old bytecode from passing the expanded checks.
+The archived version 1 evidence remains available for comparison. Neither
+call persists state or establishes the cleartext values of the decisions.
