@@ -5,16 +5,16 @@ import { deploymentGuard } from "./deploy_testnet.mjs";
 
 import {rpcUrl,testnetProvider} from "./testnet_rpc.mjs";
 const UINT64_MAX=(1n<<64n)-1n;
-const isHandle=(v)=>typeof v==="string" && /^0x[0-9a-f]{64}$/i.test(v);
+const isHandle=(v)=>typeof v==="string" && /^0x[0-9a-f]{64}$/i.test(v) && !/^0x0+$/i.test(v);
 const isProof=(v)=>typeof v==="string" && /^0x(?:[0-9a-f]{2})+$/i.test(v);
 const isAddr=(v)=>typeof v==="string" && /^0x[0-9a-f]{40}$/i.test(v) && !/^0x0{40}$/i.test(v);
 
 export async function encrypt64(sdk,contractAddress,userAddress,values) {
   if (!isAddr(contractAddress)||!isAddr(userAddress)||!Array.isArray(values)||values.length<1||values.length>2||
-      values.some(v=>typeof v!=="bigint"||v<0n||v>UINT64_MAX)) throw new Error("invalid encryption input");
+      Array.from(values).some(v=>typeof v!=="bigint"||v<0n||v>UINT64_MAX)) throw new Error("invalid encryption input");
   const result=await sdk.encrypt({values:values.map(value=>({value,type:"euint64"})),contractAddress,userAddress});
   if (!Array.isArray(result?.encryptedValues)||result.encryptedValues.length!==values.length||
-      !result.encryptedValues.every(isHandle)||!isProof(result.inputProof)) throw new Error("unexpected SDK proof");
+      !Array.from(result.encryptedValues).every(isHandle)||!isProof(result.inputProof)) throw new Error("unexpected SDK proof");
   return result;
 }
 
@@ -48,16 +48,22 @@ async function send(contract,method,args,signer,other,budget) {
   const tx=await fn(...args,options);
   console.error(JSON.stringify({stage:"policy-submitted",method,transactionHash:tx.hash}));
   const receipt=await tx.wait(1,120000);
-  if(!receipt||receipt.status!==1) throw new Error("transaction not verified");
-  return receipt.hash;
+  if(!receipt||receipt.status!==1||receipt.hash!==tx.hash||receipt.from!==signer.address||
+     receipt.to!==await contract.getAddress()||!Number.isSafeInteger(receipt.blockNumber)||receipt.blockNumber<=0)
+    throw new Error("transaction not verified");
+  return receipt;
 }
 
-async function decrypt(sdk,address,handle) {
-  if(!isHandle(handle)) throw new Error("invalid encrypted handle");
-  const result=await sdk.decryption.decryptValues([{encryptedValue:handle,contractAddress:address}]);
-  const value=result[handle];
-  if(typeof value!=="bigint"&&typeof value!=="boolean") throw new Error("unknown decrypted type");
-  return value;
+// Never accept an uninitialized handle as a denial. The SDK maps a zero handle
+// to plaintext zero without contacting the relayer.
+export async function decryptReservation(sdk,address,decision,balance) {
+  if(!isAddr(address)||![decision,balance].every(isHandle)||decision.toLowerCase()===balance.toLowerCase())
+    throw new Error("invalid reservation handles");
+  const inputs=[decision,balance].map(encryptedValue=>({encryptedValue,contractAddress:address}));
+  const values=await sdk.decryption.decryptValues(inputs);
+  if(!values||!Object.hasOwn(values,decision)||!Object.hasOwn(values,balance))
+    throw new Error("incomplete owner decryption");
+  return [values[decision],values[balance]];
 }
 
 // Bounded live relayer probe: no chain transactions and no owner key reuse.
@@ -128,18 +134,21 @@ async function roundTrip(address,abiPath) {
   const txs=[], rejections=[], outcomes=[];
   try {
     const initial=await encrypt64(ownerSDK,address,owner.address,[100n,40n]);
-    txs.push(await send(c,"configure",[1n,...initial.encryptedValues,initial.inputProof],owner,agent,budget));
-    txs.push(await send(c,"setRecipient",[agent.address,true],owner,agent,budget));
+    txs.push((await send(c,"configure",[1n,...initial.encryptedValues,initial.inputProof],owner,agent,budget)).hash);
+    txs.push((await send(c,"setRecipient",[agent.address,true],owner,agent,budget)).hash);
     for(const [amount,expected,expectedRemaining] of [[25n,true,75n],[50n,false,75n]]) {
       const enc=await encrypt64(agentSDK,address,agent.address,[amount]);
       const nonce=hexlify(randomBytes(32));
       const id=await c.requestId(1n,agent.address,nonce,enc.encryptedValues[0]);
       const args=[1n,agent.address,nonce,enc.encryptedValues[0],enc.inputProof];
-      txs.push(await send(c,"reserve",args,agent,owner,budget));
-      const decision=await decrypt(ownerSDK,address,await c.getDecision(id));
-      const balance=await decrypt(ownerSDK,address,await c.getRemaining());
+      const receipt=await send(c,"reserve",args,agent,owner,budget);
+      txs.push(receipt.hash);
+      const at={blockTag:receipt.blockNumber};
+      const [consumed,used,decisionHandle,balanceHandle]=await Promise.all([
+        c.consumed(id,at),c.usedNonce(1n,nonce,at),c.getDecision(id,at),c.getRemaining(at)]);
+      if(!consumed||!used)throw new Error("reservation not consumed");
+      const [decision,balance]=await decryptReservation(ownerSDK,address,decisionHandle,balanceHandle);
       verifyPolicyResult(decision,balance,expected,expectedRemaining);
-      if(!await c.consumed(id)||!await c.usedNonce(1n,nonce))throw new Error("reservation not consumed");
       outcomes.push({amount:String(amount),allowed:decision===true||decision===1n,remaining:String(balance)});
       await requireRevert(()=>c.connect(agent).reserve.staticCall(...args),c.interface.getError("InvalidRequest").selector);
       rejections.push("consumed-reservation replay");
