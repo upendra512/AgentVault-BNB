@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "mode": "eth_call",
+  "chainId": 97,
+  "block": 152041709,
+  "verificationChain": 11155111,
+  "broadcast": false,
+  "persistentState": false,
+  "decrypted": false,
+  "proofBytes": [
+    262,
+    262
+  ],
+  "checks": {
+    "configured": true,
+    "unlistedRecipientRejected": true,
+    "pausedRejected": true,
+    "reservationsConsumed": 3,
+    "decisionHandles": 3,
+    "remainingHandles": 3,
+    "replayRejections": 3,
+    "unauthorizedRejections": 3,
+    "agentGetterRejections": 2,
+    "approvalBoundToAmountRecipientNonce": true,
+    "consumedApprovalRejected": true,
+    "changedAmountSameNonceRejected": true,
+    "approvalIsolatedAcrossEpochs": true,
+    "staleEpochRejected": true
+  },
+  "limitation": "Ephemeral contract instance. Handles and policy checks only. No decrypted outcome or mined reservation."
+}
