@@ -32,3 +32,28 @@ test("replay and unauthorized probes must return the exact expected error",async
   for(const bad of [undefined,"0x","0x12345679","0x1234567800"])
     await assert.rejects(()=>requireRevert(fail(bad),"0x12345678"));
 });
+
+import {decryptReservation} from "./fhe_roundtrip.mjs";
+test("owner decrypts both contract-bound handles in a single request",async()=>{
+  const second="0x"+"5".repeat(64);
+  const sdk={decryption:{decryptValues:async inputs=>{
+    assert.deepEqual(inputs,[handle,second].map(encryptedValue=>({encryptedValue,contractAddress:address})));
+    return {[second]:75n,[handle]:false};
+  }}};
+  assert.deepEqual(await decryptReservation(sdk,address,handle,second),[false,75n]);
+});
+test("uninitialized, identical or missing handles cannot masquerade as a denial",async()=>{
+  const zero="0x"+"0".repeat(64),second="0x"+"5".repeat(64);
+  let calls=0;
+  const sdk={decryption:{decryptValues:async()=>{calls++;return {[handle]:false};}}};
+  for(const pair of [[zero,second],[handle,zero],[handle,handle],[undefined,second]])
+    await assert.rejects(decryptReservation(sdk,address,...pair),/invalid reservation/);
+  assert.equal(calls,0);
+  await assert.rejects(decryptReservation(sdk,address,handle,second),/incomplete/);
+});
+test("sparse or zero SDK output aborts before any policy call",async()=>{
+  for(const encryptedValues of [new Array(1),["0x"+"0".repeat(64)]]){
+    const sdk={encrypt:async()=>({encryptedValues,inputProof:"0xff"})};
+    await assert.rejects(encrypt64(sdk,address,user,[25n]),/unexpected SDK proof/);
+  }
+});
